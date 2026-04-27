@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { Box, Text } from 'ink';
-import { type AgentDefinition } from '@google/gemini-cli-core';
+import { type AgentDefinition } from '@mouseos/gemini-cli-plus-core';
 import { theme } from '../semantic-colors.js';
 import {
   RadioButtonSelect,

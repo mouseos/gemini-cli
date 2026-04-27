@@ -29,7 +29,7 @@ import {
   applyInboxPatch,
   dismissInboxPatch,
   isProjectSkillPatchTarget,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 
 type Phase = 'list' | 'skill-preview' | 'skill-action' | 'patch-preview';
 

@@ -11,12 +11,12 @@ import {
   CoreEvent,
   type SlashCommandConflictsPayload,
   type SlashCommandConflict,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import { CommandKind } from '../ui/commands/types.js';
 
-vi.mock('@google/gemini-cli-core', async (importOriginal) => {
+vi.mock('@mouseos/gemini-cli-plus-core', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@google/gemini-cli-core')>();
+    await importOriginal<typeof import('@mouseos/gemini-cli-plus-core')>();
   return {
     ...actual,
     coreEvents: {

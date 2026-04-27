@@ -102,6 +102,82 @@ export class OAuthCredentialStorage {
     }
   }
 
+  // ── Multi-account methods ─────────────────────────────────────────
+
+  /**
+   * Load OAuth credentials for a specific account.
+   */
+  static async loadCredentialsForAccount(
+    accountId: string,
+  ): Promise<Credentials | null> {
+    try {
+      const credentials = await this.storage.getCredentials(accountId);
+      if (credentials?.token) {
+        const { accessToken, refreshToken, expiresAt, tokenType, scope } =
+          credentials.token;
+        const googleCreds: Credentials = {
+          access_token: accessToken,
+          refresh_token: refreshToken || undefined,
+          token_type: tokenType || undefined,
+          scope: scope || undefined,
+        };
+        if (expiresAt) {
+          googleCreds.expiry_date = expiresAt;
+        }
+        return googleCreds;
+      }
+      return null;
+    } catch (error: unknown) {
+      coreEvents.emitFeedback(
+        'error',
+        `Failed to load OAuth credentials for account ${accountId}`,
+        error,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * Save OAuth credentials for a specific account.
+   */
+  static async saveCredentialsForAccount(
+    accountId: string,
+    credentials: Credentials,
+  ): Promise<void> {
+    if (!credentials.access_token) {
+      throw new Error('Attempted to save credentials without an access token.');
+    }
+
+    const mcpCredentials: OAuthCredentials = {
+      serverName: accountId,
+      token: {
+        accessToken: credentials.access_token,
+        refreshToken: credentials.refresh_token || undefined,
+        tokenType: credentials.token_type || 'Bearer',
+        scope: credentials.scope || undefined,
+        expiresAt: credentials.expiry_date || undefined,
+      },
+      updatedAt: Date.now(),
+    };
+
+    await this.storage.setCredentials(mcpCredentials);
+  }
+
+  /**
+   * Clear OAuth credentials for a specific account.
+   */
+  static async clearCredentialsForAccount(accountId: string): Promise<void> {
+    try {
+      await this.storage.deleteCredentials(accountId);
+    } catch (error: unknown) {
+      coreEvents.emitFeedback(
+        'error',
+        `Failed to clear OAuth credentials for account ${accountId}`,
+        error,
+      );
+    }
+  }
+
   /**
    * Migrate credentials from old file-based storage to keychain
    */

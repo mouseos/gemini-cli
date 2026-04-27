@@ -12,7 +12,7 @@ import {
   type CommandContext,
   type SlashCommand,
 } from '../commands/types.js';
-import { debugLogger } from '@google/gemini-cli-core';
+import { debugLogger } from '@mouseos/gemini-cli-plus-core';
 
 // Type alias for improved type safety based on actual fzf result structure
 type FzfCommandResult = {

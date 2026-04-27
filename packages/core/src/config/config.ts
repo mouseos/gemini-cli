@@ -123,6 +123,10 @@ import type {
   FallbackModelHandler,
   ValidationHandler,
 } from '../fallback/types.js';
+import {
+  AccountManager,
+  type AccountManagerCallbacks,
+} from '../core/accountManager.js';
 import { ModelAvailabilityService } from '../availability/modelAvailabilityService.js';
 import { ModelRouterService } from '../routing/modelRouterService.js';
 import { OutputFormat } from '../output/types.js';
@@ -741,6 +745,9 @@ export interface ConfigParameters {
     overageStrategy?: OverageStrategy;
   };
   vertexAiRouting?: VertexAiRoutingConfig;
+
+  /** Callbacks for multi-account registry persistence */
+  accountManagerCallbacks?: AccountManagerCallbacks;
 }
 
 export class Config implements McpContext, AgentLoopContext {
@@ -837,6 +844,8 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly enableExtensionReloading: boolean;
   fallbackModelHandler?: FallbackModelHandler;
   validationHandler?: ValidationHandler;
+  private accountManager?: AccountManager;
+  private readonly accountManagerCallbacks?: AccountManagerCallbacks;
   private quotaErrorOccurred: boolean = false;
   private creditsNotificationShown: boolean = false;
   private modelQuotas: Map<
@@ -1384,6 +1393,7 @@ export class Config implements McpContext, AgentLoopContext {
       overageStrategy: params.billing?.overageStrategy ?? 'ask',
     };
     this.vertexAiRouting = params.vertexAiRouting;
+    this.accountManagerCallbacks = params.accountManagerCallbacks;
 
     if (params.contextFileName) {
       setGeminiMdFilename(params.contextFileName);
@@ -1610,6 +1620,14 @@ export class Config implements McpContext, AgentLoopContext {
 
     // Initialize BaseLlmClient now that the ContentGenerator and experiments are available
     this.baseLlmClient = new BaseLlmClient(this.contentGenerator, this);
+
+    // Initialize AccountManager for multi-account support
+    if (this.accountManagerCallbacks && !this.accountManager) {
+      this.accountManager = new AccountManager(this.accountManagerCallbacks);
+      await this.accountManager.migrateFromLegacy(
+        this.contentGeneratorConfig.authType,
+      );
+    }
 
     const authType = this.contentGeneratorConfig.authType;
     if (
@@ -1921,6 +1939,58 @@ export class Config implements McpContext, AgentLoopContext {
 
   resetTurn(): void {
     this.modelAvailabilityService.resetTurn();
+    this.accountManager?.resetExhaustedAccounts();
+  }
+
+  // ── Multi-account support ───────────────────────────────────────
+
+  getAccountManager(): AccountManager | undefined {
+    return this.accountManager;
+  }
+
+  /**
+   * Switch the active content generator to use a different account.
+   * Called by the fallback handler when rate-limited on the current account.
+   */
+  async switchToAccount(accountId: string): Promise<void> {
+    const am = this.accountManager;
+    if (!am) return;
+
+    const account = am.getAccount(accountId);
+    if (!account) {
+      debugLogger.error(`Account not found: ${accountId}`);
+      return;
+    }
+
+    debugLogger.log(`Switching to account: ${accountId} (${account.authType})`);
+
+    // Create a new content generator config for this account
+    let apiKey: string | undefined;
+    if (account.authType === AuthType.USE_GEMINI) {
+      const { loadApiKeyForAccount } = await import(
+        '../core/apiKeyCredentialStorage.js'
+      );
+      apiKey = (await loadApiKeyForAccount(accountId)) ?? undefined;
+    }
+
+    const newConfig = await createContentGeneratorConfig(
+      this,
+      account.authType,
+      apiKey,
+      undefined, // baseUrl
+      undefined, // customHeaders
+      this.vertexAiRouting,
+    );
+
+    this.contentGenerator = await createContentGenerator(
+      newConfig,
+      this,
+      this.getSessionId(),
+      accountId,
+    );
+    this.contentGeneratorConfig = newConfig;
+    this.baseLlmClient = new BaseLlmClient(this.contentGenerator, this);
+    am.setActiveAccountId(accountId);
   }
 
   /** Resets billing state (overageStrategy, creditsNotificationShown) once per user prompt. */
@@ -2187,7 +2257,18 @@ export class Config implements McpContext, AgentLoopContext {
     }
   }
 
+  private _isRefreshingAllAccounts = false;
+
   async refreshUserQuota(): Promise<RetrieveUserQuotaResponse | undefined> {
+    // Multi-account: aggregate quotas from all accounts
+    if (
+      this.accountManager?.hasMultipleAccounts() &&
+      !this._isRefreshingAllAccounts
+    ) {
+      await this.refreshAllAccountQuotas();
+      return this.lastRetrievedQuota;
+    }
+
     const codeAssistServer = getCodeAssistServer(this);
     if (!codeAssistServer || !codeAssistServer.projectId) {
       return undefined;
@@ -2244,11 +2325,87 @@ export class Config implements McpContext, AgentLoopContext {
     }
   }
 
+  /**
+   * Refresh quota for ALL registered accounts and aggregate into modelQuotas.
+   * Each account's quota is fetched by temporarily switching the content generator,
+   * then the totals are summed. 2 accounts = up to 200% of single-account limit.
+   */
+  /**
+   * Fetch quota for the active account, then multiply limits by the total
+   * number of registered accounts. This reflects that each account has its
+   * own independent quota allocation from Google.
+   *
+   * Example: 2 accounts, Pro limit 50 each, active account used 50 (0 remaining)
+   *   → aggregated: remaining = 0 + 50 (other account assumed full) = 50, limit = 100
+   *   → displayed as 50% used instead of 100%
+   */
+  async refreshAllAccountQuotas(): Promise<void> {
+    const am = this.accountManager;
+    const accountCount = am ? am.getAccountsByPriority().length : 1;
+
+    this._isRefreshingAllAccounts = true;
+    try {
+      await this.refreshUserQuota();
+    } finally {
+      this._isRefreshingAllAccounts = false;
+    }
+
+    if (accountCount <= 1) return;
+
+    // Scale: limit × N accounts, remaining += (N-1) × per-account-limit
+    // This assumes other accounts are at full quota (conservative estimate
+    // until they are actually tried and rate-limited).
+    for (const [, quota] of this.modelQuotas) {
+      const singleLimit = quota.limit;
+      quota.limit = singleLimit * accountCount;
+      // The active account's remaining is known; other accounts are assumed full
+      quota.remaining = quota.remaining + singleLimit * (accountCount - 1);
+    }
+
+    // Also scale the raw bucket data used by ModelQuotaDisplay
+    if (this.lastRetrievedQuota?.buckets) {
+      for (const bucket of this.lastRetrievedQuota.buckets) {
+        if (bucket.remainingFraction != null) {
+          // remainingFraction is 0..1 for one account.
+          // With N accounts: scaled = (fraction + (N-1)) / N
+          // e.g. 2 accounts, fraction=0 (100% used on active) → (0+1)/2 = 0.5 → 50% used
+          // e.g. 2 accounts, fraction=1 (0% used on active) → (1+1)/2 = 1.0 → 0% used
+          bucket.remainingFraction =
+            (bucket.remainingFraction + (accountCount - 1)) / accountCount;
+        }
+        if (bucket.remainingAmount != null) {
+          const singleAmount = parseInt(bucket.remainingAmount, 10);
+          if (!isNaN(singleAmount)) {
+            // Assume other accounts have full quota
+            const singleLimit =
+              bucket.remainingFraction != null && bucket.remainingFraction > 0
+                ? Math.round(
+                    singleAmount /
+                      (bucket.remainingFraction * accountCount),
+                  ) // already scaled above
+                : (this.modelQuotas.get(bucket.modelId ?? '')?.limit ??
+                    singleAmount);
+            bucket.remainingAmount = String(
+              singleAmount + singleLimit * (accountCount - 1),
+            );
+          }
+        }
+      }
+    }
+
+    this.emitQuotaChangedEvent();
+  }
+
   async refreshUserQuotaIfStale(
     staleMs = 30_000,
   ): Promise<RetrieveUserQuotaResponse | undefined> {
     const now = Date.now();
     if (now - this.lastQuotaFetchTime > staleMs) {
+      // Use multi-account refresh if available
+      if (this.accountManager?.hasMultipleAccounts()) {
+        await this.refreshAllAccountQuotas();
+        return this.lastRetrievedQuota;
+      }
       return this.refreshUserQuota();
     }
     return this.lastRetrievedQuota;

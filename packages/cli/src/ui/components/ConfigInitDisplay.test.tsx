@@ -23,7 +23,7 @@ import {
   MCPServerStatus,
   type McpClient,
   coreEvents,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import { Text } from 'ink';
 
 // Mock GeminiSpinner

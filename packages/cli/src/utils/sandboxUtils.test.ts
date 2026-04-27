@@ -19,7 +19,7 @@ import {
 vi.mock('node:os');
 vi.mock('node:fs');
 vi.mock('node:fs/promises');
-vi.mock('@google/gemini-cli-core', () => ({
+vi.mock('@mouseos/gemini-cli-plus-core', () => ({
   debugLogger: {
     log: vi.fn(),
     warn: vi.fn(),

@@ -15,10 +15,10 @@ import {
 } from 'vitest';
 import { ideCommand } from './ideCommand.js';
 import { type CommandContext } from './types.js';
-import { IDE_DEFINITIONS } from '@google/gemini-cli-core';
-import * as core from '@google/gemini-cli-core';
+import { IDE_DEFINITIONS } from '@mouseos/gemini-cli-plus-core';
+import * as core from '@mouseos/gemini-cli-plus-core';
 
-vi.mock('@google/gemini-cli-core', async (importOriginal) => {
+vi.mock('@mouseos/gemini-cli-plus-core', async (importOriginal) => {
   const original = await importOriginal<typeof core>();
   return {
     ...original,

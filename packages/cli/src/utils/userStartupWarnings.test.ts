@@ -16,7 +16,7 @@ import {
 import {
   getCompatibilityWarnings,
   WarningPriority,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 
 // Mock os.homedir to control the home directory in tests
 vi.mock('os', async (importOriginal) => {
@@ -27,9 +27,9 @@ vi.mock('os', async (importOriginal) => {
   };
 });
 
-vi.mock('@google/gemini-cli-core', async (importOriginal) => {
+vi.mock('@mouseos/gemini-cli-plus-core', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@google/gemini-cli-core')>();
+    await importOriginal<typeof import('@mouseos/gemini-cli-plus-core')>();
   return {
     ...actual,
     homedir: () => os.homedir(),
@@ -147,7 +147,7 @@ describe('getUserStartupWarnings', () => {
   describe('folder trust check', () => {
     it('should throw FatalUntrustedWorkspaceError when untrusted in headless mode', async () => {
       const { isHeadlessMode, FatalUntrustedWorkspaceError } = await import(
-        '@google/gemini-cli-core'
+        '@mouseos/gemini-cli-plus-core'
       );
       vi.mocked(isFolderTrustEnabled).mockReturnValue(true);
       vi.mocked(isWorkspaceTrusted).mockImplementation(() => {
@@ -163,7 +163,7 @@ describe('getUserStartupWarnings', () => {
     });
 
     it('should not return a warning when trusted in headless mode', async () => {
-      const { isHeadlessMode } = await import('@google/gemini-cli-core');
+      const { isHeadlessMode } = await import('@mouseos/gemini-cli-plus-core');
       vi.mocked(isFolderTrustEnabled).mockReturnValue(true);
       vi.mocked(isWorkspaceTrusted).mockReturnValue({
         isTrusted: true,
@@ -176,7 +176,7 @@ describe('getUserStartupWarnings', () => {
     });
 
     it('should not return a warning when untrusted in interactive mode', async () => {
-      const { isHeadlessMode } = await import('@google/gemini-cli-core');
+      const { isHeadlessMode } = await import('@mouseos/gemini-cli-plus-core');
       vi.mocked(isFolderTrustEnabled).mockReturnValue(true);
       vi.mocked(isWorkspaceTrusted).mockReturnValue({
         isTrusted: false,

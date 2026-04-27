@@ -20,7 +20,7 @@ import type {
   ExtensionsStoppingEvent,
   ToolCallConfirmationDetails,
   AgentDefinition,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import {
   GitService,
   Logger,
@@ -35,7 +35,7 @@ import {
   removeMCPStatusChangeListener,
   MCPDiscoveryState,
   CoreToolCallStatus,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import { useSessionStats } from '../contexts/SessionContext.js';
 import type {
   Message,
@@ -62,10 +62,12 @@ import {
   LogoutConfirmationDialog,
   LogoutChoice,
 } from '../components/LogoutConfirmationDialog.js';
+import { RemoveAccountDialog } from '../auth/RemoveAccountDialog.js';
 import { runExitCleanup } from '../../utils/cleanup.js';
 
 interface SlashCommandProcessorActions {
   openAuthDialog: () => void;
+  openAddAccountDialog: () => void;
   openThemeDialog: () => void;
   openEditorDialog: () => void;
   openPrivacyNotice: () => void;
@@ -487,6 +489,19 @@ export const useSlashCommandProcessor = (
                   switch (result.dialog) {
                     case 'auth':
                       actions.openAuthDialog();
+                      return { type: 'handled' };
+                    case 'add-account':
+                      actions.openAddAccountDialog();
+                      return { type: 'handled' };
+                    case 'remove-account':
+                      if (config) {
+                        setCustomDialog(
+                          createElement(RemoveAccountDialog, {
+                            config,
+                            onDone: () => setCustomDialog(null),
+                          }),
+                        );
+                      }
                       return { type: 'handled' };
                     case 'theme':
                       actions.openThemeDialog();

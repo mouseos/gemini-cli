@@ -18,7 +18,7 @@ import { MessageType, type HistoryItem } from '../types.js';
 import {
   refreshServerHierarchicalMemory,
   type Config,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import {
   expandHomeDir,
   getDirectorySuggestions,

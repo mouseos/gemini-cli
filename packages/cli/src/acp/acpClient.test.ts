@@ -30,7 +30,7 @@ import {
   type ModelRouterService,
   processSingleFileContent,
   InvalidStreamError,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import {
   SettingScope,
   type LoadedSettings,
@@ -39,7 +39,7 @@ import {
 import { loadCliConfig, type CliArgs } from '../config/config.js';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { ApprovalMode } from '@google/gemini-cli-core/src/policy/types.js';
+import { ApprovalMode } from '@mouseos/gemini-cli-plus-core/src/policy/types.js';
 
 const startMemoryServiceMock = vi.hoisted(() => vi.fn());
 
@@ -96,9 +96,9 @@ vi.mock('../ui/commands/initCommand.js', () => ({
   },
 }));
 vi.mock(
-  '@google/gemini-cli-core',
+  '@mouseos/gemini-cli-plus-core',
   async (
-    importOriginal: () => Promise<typeof import('@google/gemini-cli-core')>,
+    importOriginal: () => Promise<typeof import('@mouseos/gemini-cli-plus-core')>,
   ) => {
     const actual = await importOriginal();
     return {
@@ -1524,7 +1524,7 @@ describe('Session', () => {
       .mockResolvedValueOnce(stream1)
       .mockResolvedValueOnce(stream2);
 
-    const { updatePolicy } = await import('@google/gemini-cli-core');
+    const { updatePolicy } = await import('@mouseos/gemini-cli-plus-core');
 
     await session.prompt({
       sessionId: 'session-1',

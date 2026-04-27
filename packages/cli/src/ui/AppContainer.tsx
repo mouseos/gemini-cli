@@ -92,7 +92,7 @@ import {
   ApiKeyUpdatedEvent,
   LegacyAgentProtocol,
   type InjectionSource,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import { validateAuthMethod } from '../config/auth.js';
 import process from 'node:process';
 import { useHistory } from './hooks/useHistoryManager.js';
@@ -833,6 +833,23 @@ export const AppContainer = (props: AppContainerProps) => {
         try {
           config.setRemoteAdminSettings(undefined);
           await config.refreshAuth(authType);
+
+          // Multi-account: register if pending-add flag was set by /auth add
+          const am = config.getAccountManager?.();
+          if (am && authType !== AuthType.USE_GEMINI) {
+            const shouldAdd = am.consumePendingAdd() || am.listAccounts().length === 0;
+            if (shouldAdd) {
+              let email: string | undefined;
+              if (authType === AuthType.LOGIN_WITH_GOOGLE) {
+                const { UserAccountManager } = await import('@mouseos/gemini-cli-plus-core');
+                const uam = new UserAccountManager();
+                email = uam.getCachedGoogleAccount() ?? undefined;
+              }
+              const account = await am.addAccount(authType, { email });
+              am.setActiveAccountId(account.id);
+            }
+          }
+
           setAuthState(AuthState.Authenticated);
           logBillingEvent(
             config,
@@ -885,6 +902,24 @@ Logging in with Google... Restarting Gemini CLI to continue.
         await saveApiKey(apiKey);
         await reloadApiKey();
         await config.refreshAuth(AuthType.USE_GEMINI);
+
+        // Register with AccountManager for multi-account support
+        // Multi-account: register if pending-add flag was set by /auth add
+        const am = config.getAccountManager?.();
+        if (am) {
+          if (am.consumePendingAdd()) {
+            const account = await am.addAccount(AuthType.USE_GEMINI, {
+              apiKey,
+            });
+            am.setActiveAccountId(account.id);
+          } else if (am.listAccounts().length === 0) {
+            const account = await am.addAccount(AuthType.USE_GEMINI, {
+              apiKey,
+            });
+            am.setActiveAccountId(account.id);
+          }
+        }
+
         setAuthState(AuthState.Authenticated);
       } catch (e) {
         onAuthError(
@@ -970,7 +1005,13 @@ Logging in with Google... Restarting Gemini CLI to continue.
 
   const slashCommandActions = useMemo(
     () => ({
-      openAuthDialog: () => setAuthState(AuthState.Updating),
+      openAuthDialog: () => {
+        setAuthState(AuthState.Updating);
+      },
+      openAddAccountDialog: () => {
+        // pendingAdd flag is already set by the /auth add command action
+        setAuthState(AuthState.Updating);
+      },
       openThemeDialog,
       openEditorDialog,
       openPrivacyNotice: () => setShowPrivacyNotice(true),

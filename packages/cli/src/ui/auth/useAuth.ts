@@ -13,8 +13,9 @@ import {
   debugLogger,
   isAccountSuspendedError,
   ProjectIdRequiredError,
-} from '@google/gemini-cli-core';
-import { getErrorMessage } from '@google/gemini-cli-core';
+  UserAccountManager,
+} from '@mouseos/gemini-cli-plus-core';
+import { getErrorMessage } from '@mouseos/gemini-cli-plus-core';
 import { AuthState } from '../types.js';
 import { validateAuthMethod } from '../../config/auth.js';
 
@@ -132,6 +133,22 @@ export const useAuthCommand = (
 
       try {
         await config.refreshAuth(authType);
+
+        // Multi-account: register if pending-add flag was set by /auth add
+        const am = config.getAccountManager?.();
+        if (am) {
+          const shouldAdd = am.consumePendingAdd() || am.listAccounts().length === 0;
+          if (shouldAdd) {
+            // Try to get the email for display purposes
+            let email: string | undefined;
+            if (authType === AuthType.LOGIN_WITH_GOOGLE) {
+              const uam = new UserAccountManager();
+              email = uam.getCachedGoogleAccount() ?? undefined;
+            }
+            const account = await am.addAccount(authType, { email });
+            am.setActiveAccountId(account.id);
+          }
+        }
 
         debugLogger.log(`Authenticated via "${authType}".`);
         setAuthError(null);

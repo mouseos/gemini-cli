@@ -18,8 +18,8 @@ import type {
   ModelMetrics,
   RoleMetrics,
   ToolCallStats,
-} from '@google/gemini-cli-core';
-import { uiTelemetryService } from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
+import { uiTelemetryService } from '@mouseos/gemini-cli-plus-core';
 
 export enum ToolCallDecision {
   ACCEPT = 'accept',

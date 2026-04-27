@@ -104,6 +104,8 @@ export interface OauthWebLogin {
 }
 
 const oauthClientPromises = new Map<AuthType, Promise<AuthClient>>();
+/** Per-account OAuth client cache for multi-account support */
+const accountOauthClientPromises = new Map<string, Promise<AuthClient>>();
 
 function getUseEncryptedStorageFlag() {
   return process.env[FORCE_ENCRYPTED_FILE_ENV_VAR] === 'true';
@@ -398,7 +400,19 @@ async function initOauthClient(
 export async function getOauthClient(
   authType: AuthType,
   config: Config,
+  accountId?: string,
 ): Promise<AuthClient> {
+  // Multi-account: use per-account cache if accountId is provided
+  if (accountId) {
+    if (!accountOauthClientPromises.has(accountId)) {
+      accountOauthClientPromises.set(
+        accountId,
+        initOauthClientForAccount(authType, config, accountId),
+      );
+    }
+    return accountOauthClientPromises.get(accountId)!;
+  }
+
   if (!oauthClientPromises.has(authType)) {
     oauthClientPromises.set(authType, initOauthClient(authType, config));
   }
@@ -687,8 +701,61 @@ async function fetchCachedCredentials(): Promise<
   return null;
 }
 
+/**
+ * Initialize an OAuth client for a specific multi-account entry.
+ * Loads credentials from OAuthCredentialStorage using the accountId as key.
+ */
+async function initOauthClientForAccount(
+  authType: AuthType,
+  config: Config,
+  accountId: string,
+): Promise<AuthClient> {
+  const credentials =
+    await OAuthCredentialStorage.loadCredentialsForAccount(accountId);
+
+  if (!credentials) {
+    throw new FatalAuthenticationError(
+      `No OAuth credentials found for account ${accountId}. Please re-authenticate with /auth add.`,
+    );
+  }
+
+  const client = new OAuth2Client({
+    clientId: OAUTH_CLIENT_ID,
+    clientSecret: OAUTH_CLIENT_SECRET,
+    transporterOptions: {
+      proxy: config.getProxy(),
+    },
+  });
+
+  // Save refreshed tokens back to the account-specific storage
+  client.on('tokens', async (tokens: Credentials) => {
+    await OAuthCredentialStorage.saveCredentialsForAccount(accountId, tokens);
+  });
+
+  client.setCredentials(credentials);
+
+  try {
+    const { token } = await client.getAccessToken();
+    if (token) {
+      await client.getTokenInfo(token);
+      debugLogger.log(`Loaded cached credentials for account ${accountId}.`);
+      return client;
+    }
+  } catch (error) {
+    debugLogger.debug(
+      `Cached credentials for account ${accountId} are not valid:`,
+      getErrorMessage(error),
+    );
+  }
+
+  throw new FatalAuthenticationError(
+    `OAuth credentials for account ${accountId} are expired or invalid. Please re-authenticate with /auth add.`,
+  );
+}
+
 export function clearOauthClientCache() {
   oauthClientPromises.clear();
+  accountOauthClientPromises.clear();
 }
 
 export async function clearCachedCredentialFile() {

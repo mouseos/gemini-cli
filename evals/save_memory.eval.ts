@@ -10,7 +10,7 @@ import path from 'node:path';
 import {
   loadConversationRecord,
   SESSION_FILE_PREFIX,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import {
   evalTest,
   assertModelHasOutput,

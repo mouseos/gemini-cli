@@ -172,13 +172,13 @@ export default tseslint.config(
               name: 'node:os',
               importNames: ['homedir', 'tmpdir'],
               message:
-                'Please use the helpers from @google/gemini-cli-core instead of node:os homedir()/tmpdir() to ensure strict environment isolation.',
+                'Please use the helpers from @mouseos/gemini-cli-plus-core instead of node:os homedir()/tmpdir() to ensure strict environment isolation.',
             },
             {
               name: 'os',
               importNames: ['homedir', 'tmpdir'],
               message:
-                'Please use the helpers from @google/gemini-cli-core instead of os homedir()/tmpdir() to ensure strict environment isolation.',
+                'Please use the helpers from @mouseos/gemini-cli-plus-core instead of os homedir()/tmpdir() to ensure strict environment isolation.',
             },
           ],
         },
@@ -252,8 +252,8 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          name: '@google/gemini-cli-core',
-          message: 'Please use relative imports within the @google/gemini-cli-core package.',
+          name: '@mouseos/gemini-cli-plus-core',
+          message: 'Please use relative imports within the @mouseos/gemini-cli-plus-core package.',
         },
       ],
     },
@@ -264,8 +264,8 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          name: '@google/gemini-cli',
-          message: 'Please use relative imports within the @google/gemini-cli package.',
+          name: '@mouseos/gemini-cli-plus',
+          message: 'Please use relative imports within the @mouseos/gemini-cli-plus package.',
         },
       ],
     },
@@ -276,8 +276,8 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
-          name: '@google/gemini-cli-sdk',
-          message: 'Please use relative imports within the @google/gemini-cli-sdk package.',
+          name: '@mouseos/gemini-cli-plus-sdk',
+          message: 'Please use relative imports within the @mouseos/gemini-cli-plus-sdk package.',
         },
       ],
     },

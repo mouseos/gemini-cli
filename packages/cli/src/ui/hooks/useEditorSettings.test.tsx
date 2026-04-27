@@ -26,13 +26,13 @@ import {
   type EditorType,
   hasValidEditorCommand,
   allowEditorTypeInSandbox,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 
 import { SettingPaths } from '../../config/settingPaths.js';
 
-vi.mock('@google/gemini-cli-core', async () => {
-  const actual = await vi.importActual('@google/gemini-cli-core');
+vi.mock('@mouseos/gemini-cli-plus-core', async () => {
+  const actual = await vi.importActual('@mouseos/gemini-cli-plus-core');
   return {
     ...actual,
     hasValidEditorCommand: vi.fn(() => true),

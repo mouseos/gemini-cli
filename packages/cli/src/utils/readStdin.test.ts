@@ -6,9 +6,9 @@
 
 import { vi, describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { readStdin } from './readStdin.js';
-import { debugLogger } from '@google/gemini-cli-core';
+import { debugLogger } from '@mouseos/gemini-cli-plus-core';
 
-vi.mock('@google/gemini-cli-core', () => ({
+vi.mock('@mouseos/gemini-cli-plus-core', () => ({
   debugLogger: {
     warn: vi.fn(),
   },

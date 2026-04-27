@@ -1,4 +1,4 @@
-# @google/gemini-cli-sdk
+# @mouseos/gemini-cli-plus-sdk
 
 The Gemini CLI SDK provides a programmatic interface to interact with Gemini
 models and tools.
@@ -6,13 +6,13 @@ models and tools.
 ## Installation
 
 ```bash
-npm install @google/gemini-cli-sdk
+npm install @mouseos/gemini-cli-plus-sdk
 ```
 
 ## Usage
 
 ```typescript
-import { GeminiCliAgent } from '@google/gemini-cli-sdk';
+import { GeminiCliAgent } from '@mouseos/gemini-cli-plus-sdk';
 
 async function main() {
   const agent = new GeminiCliAgent({

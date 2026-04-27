@@ -195,6 +195,7 @@ export async function createContentGenerator(
   config: ContentGeneratorConfig,
   gcConfig: Config,
   sessionId?: string,
+  accountId?: string,
 ): Promise<ContentGenerator> {
   const generator = await (async () => {
     if (gcConfig.fakeResponses) {
@@ -280,6 +281,7 @@ export async function createContentGenerator(
           config.authType,
           gcConfig,
           sessionId,
+          accountId,
         ),
         gcConfig,
       );

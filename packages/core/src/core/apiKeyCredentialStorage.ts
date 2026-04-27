@@ -90,3 +90,66 @@ export async function clearApiKey(): Promise<void> {
     debugLogger.error('Failed to clear API key from storage:', error);
   }
 }
+
+// ── Multi-account API key storage ─────────────────────────────────
+
+/**
+ * Load API key for a specific account.
+ */
+export async function loadApiKeyForAccount(
+  accountId: string,
+): Promise<string | null> {
+  return apiKeyCache.getOrCreate(accountId, async () => {
+    try {
+      const credentials = await storage.getCredentials(accountId);
+      if (credentials?.token?.accessToken) {
+        return credentials.token.accessToken;
+      }
+      return null;
+    } catch (error: unknown) {
+      debugLogger.error(
+        `Failed to load API key for account ${accountId}:`,
+        error,
+      );
+      return null;
+    }
+  });
+}
+
+/**
+ * Save API key for a specific account.
+ */
+export async function saveApiKeyForAccount(
+  accountId: string,
+  apiKey: string,
+): Promise<void> {
+  apiKeyCache.delete(accountId);
+
+  const credentials: OAuthCredentials = {
+    serverName: accountId,
+    token: {
+      accessToken: apiKey,
+      tokenType: 'ApiKey',
+    },
+    updatedAt: Date.now(),
+  };
+
+  await storage.setCredentials(credentials);
+}
+
+/**
+ * Delete API key for a specific account.
+ */
+export async function deleteApiKeyForAccount(
+  accountId: string,
+): Promise<void> {
+  apiKeyCache.delete(accountId);
+  try {
+    await storage.deleteCredentials(accountId);
+  } catch (error: unknown) {
+    debugLogger.warn(
+      `Failed to delete API key for account ${accountId}:`,
+      error,
+    );
+  }
+}

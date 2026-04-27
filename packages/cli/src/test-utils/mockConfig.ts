@@ -5,8 +5,8 @@
  */
 
 import { vi } from 'vitest';
-import { NoopSandboxManager } from '@google/gemini-cli-core';
-import type { Config } from '@google/gemini-cli-core';
+import { NoopSandboxManager } from '@mouseos/gemini-cli-plus-core';
+import type { Config } from '@mouseos/gemini-cli-plus-core';
 import {
   createTestMergedSettings,
   type LoadedSettings,

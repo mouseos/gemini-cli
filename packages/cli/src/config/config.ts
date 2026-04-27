@@ -49,7 +49,8 @@ import {
   type OutputFormat,
   detectIdeFromEnv,
   generalistProfile,
-} from '@google/gemini-cli-core';
+  AuthType,
+} from '@mouseos/gemini-cli-plus-core';
 import {
   type Settings,
   type MergedSettings,
@@ -57,6 +58,7 @@ import {
   loadSettings,
   isWorktreeEnabled,
   type LoadedSettings,
+  SettingScope,
 } from './settings.js';
 
 import { loadSandboxConfig } from './sandboxConfig.js';
@@ -71,7 +73,7 @@ import {
 } from './policy.js';
 import { ExtensionManager } from './extension-manager.js';
 import { McpServerEnablementManager } from './mcp/mcpServerEnablement.js';
-import type { ExtensionEvents } from '@google/gemini-cli-core/src/utils/extensionLoader.js';
+import type { ExtensionEvents } from '@mouseos/gemini-cli-plus-core/src/utils/extensionLoader.js';
 import { requestConsentNonInteractive } from './extensions/consent.js';
 import { promptForSetting } from './extensions/extensionSettings.js';
 import type { EventEmitter } from 'node:stream';
@@ -1074,6 +1076,32 @@ export async function loadCliConfig(
       };
     },
     enableConseca: settings.security?.enableConseca,
+    accountManagerCallbacks: {
+      loadRegistry() {
+        const currentSettings = loadSettings(cwd);
+        const raw = currentSettings.merged.security?.auth?.accounts;
+        const accounts = Array.isArray(raw)
+          ? raw.map((a: Record<string, unknown>) => ({
+              id: String(a['id'] ?? ''),
+              label: a['label'] ? String(a['label']) : undefined,
+              email: a['email'] ? String(a['email']) : undefined,
+              // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+              authType: String(a['authType'] ?? '') as AuthType,
+              priority: Number(a['priority'] ?? 1),
+              createdAt: Number(a['createdAt'] ?? 0),
+            }))
+          : [];
+        return { accounts };
+      },
+      saveRegistry(registry: { accounts: unknown[] }) {
+        const currentSettings = loadSettings(cwd);
+        currentSettings.setValue(
+          SettingScope.User,
+          'security.auth.accounts',
+          registry.accounts,
+        );
+      },
+    },
   });
 }
 

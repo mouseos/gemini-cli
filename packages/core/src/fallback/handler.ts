@@ -28,6 +28,41 @@ export async function handleFallback(
   authType?: string,
   error?: unknown,
 ): Promise<string | boolean | null> {
+  // ── Multi-account fallback: try next account with same model first ──
+  const accountManager = config.getAccountManager();
+  if (accountManager && accountManager.hasMultipleAccounts()) {
+    const currentAccountId = accountManager.getActiveAccountId();
+    if (currentAccountId) {
+      // Mark current account as exhausted for this model
+      accountManager.markAccountExhausted(currentAccountId, failedModel);
+
+      // Try next account with same model
+      const nextAccount = accountManager.getNextAccount(
+        currentAccountId,
+        failedModel,
+      );
+      if (nextAccount) {
+        debugLogger.log(
+          `Account fallback: ${currentAccountId} → ${nextAccount.id} (model: ${failedModel})`,
+        );
+        await config.switchToAccount(nextAccount.id);
+        // Return true to signal retry with same model but different account
+        return true;
+      }
+
+      // All accounts exhausted for this model — reset to first account
+      // before falling through to model fallback
+      const firstAccount = accountManager.getAccountsByPriority()[0];
+      if (firstAccount && firstAccount.id !== currentAccountId) {
+        await config.switchToAccount(firstAccount.id);
+      }
+      debugLogger.log(
+        `All accounts exhausted for model ${failedModel}, falling back to next model`,
+      );
+    }
+  }
+
+  // ── Existing model fallback logic ──────────────────────────────────
   const chain = resolvePolicyChain(config);
   const { failedPolicy, candidates } = buildFallbackPolicyContext(
     chain,
@@ -40,6 +75,11 @@ export async function handleFallback(
     if (!failedPolicy) return undefined;
     return { service: availability, policy: failedPolicy };
   };
+
+  // Reset account exhaustion for the new model so all accounts are tried
+  if (accountManager) {
+    accountManager.resetExhaustedAccounts();
+  }
 
   let fallbackModel: string;
   if (!candidates.length) {

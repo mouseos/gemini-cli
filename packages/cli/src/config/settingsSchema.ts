@@ -22,7 +22,7 @@ import {
   type CustomTheme,
   type SandboxConfig,
   type VertexAiRoutingConfig,
-} from '@google/gemini-cli-core';
+} from '@mouseos/gemini-cli-plus-core';
 import type { SessionRetentionSettings } from './settings.js';
 import { DEFAULT_MIN_RETENTION } from '../utils/sessionCleanup.js';
 
@@ -1975,6 +1975,68 @@ const SETTINGS_SCHEMA = {
             default: undefined as boolean | undefined,
             description: 'Whether to use an external authentication flow.',
             showInDialog: false,
+          },
+          accounts: {
+            type: 'array',
+            label: 'Account Registry',
+            category: 'Security',
+            requiresRestart: false,
+            default: [] as Array<{
+              id: string;
+              label?: string;
+              authType: string;
+              priority: number;
+              createdAt: number;
+            }>,
+            description:
+              'Multi-account registry. Each account has an auth type, priority (lower = tried first), and optional label. Credentials are stored securely in the system keychain.',
+            showInDialog: false,
+            items: {
+              type: 'object',
+              properties: {
+                id: {
+                  type: 'string',
+                  label: 'Account ID',
+                  category: 'Security',
+                  requiresRestart: false,
+                  default: '',
+                  description: 'Unique account identifier.',
+                },
+                label: {
+                  type: 'string',
+                  label: 'Label',
+                  category: 'Security',
+                  requiresRestart: false,
+                  default: undefined as string | undefined,
+                  description: 'User-friendly account label.',
+                },
+                authType: {
+                  type: 'string',
+                  label: 'Auth Type',
+                  category: 'Security',
+                  requiresRestart: false,
+                  default: '',
+                  description: 'Authentication type for this account.',
+                },
+                priority: {
+                  type: 'number',
+                  label: 'Priority',
+                  category: 'Security',
+                  requiresRestart: false,
+                  default: 1,
+                  description:
+                    'Account priority (lower number = higher priority).',
+                },
+                createdAt: {
+                  type: 'number',
+                  label: 'Created At',
+                  category: 'Security',
+                  requiresRestart: false,
+                  default: 0,
+                  description: 'Timestamp when the account was created.',
+                },
+              } as SettingsSchema,
+            },
           },
         },
       },

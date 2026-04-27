@@ -24,7 +24,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     alias: {
-      '@google/gemini-cli-core': path.resolve(
+      '@mouseos/gemini-cli-plus-core': path.resolve(
         __dirname,
         '../packages/core/index.ts',
       ),

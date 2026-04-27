@@ -8,7 +8,7 @@ import type React from 'react';
 import { StatsDisplay } from './StatsDisplay.js';
 import { useSessionStats } from '../contexts/SessionContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
-import { escapeShellArg, getShellConfiguration } from '@google/gemini-cli-core';
+import { escapeShellArg, getShellConfiguration } from '@mouseos/gemini-cli-plus-core';
 
 interface SessionSummaryDisplayProps {
   duration: string;

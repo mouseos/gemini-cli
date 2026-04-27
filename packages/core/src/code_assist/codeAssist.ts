@@ -16,12 +16,13 @@ export async function createCodeAssistContentGenerator(
   authType: AuthType,
   config: Config,
   sessionId?: string,
+  accountId?: string,
 ): Promise<ContentGenerator> {
   if (
     authType === AuthType.LOGIN_WITH_GOOGLE ||
     authType === AuthType.COMPUTE_ADC
   ) {
-    const authClient = await getOauthClient(authType, config);
+    const authClient = await getOauthClient(authType, config, accountId);
     const userData = await setupUser(authClient, config, httpOptions);
     return new CodeAssistServer(
       authClient,
